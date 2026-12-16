@@ -33,6 +33,7 @@
 - **归档**：从「全部」列表收起，可在「归档」视图查看、恢复；归档不会被删除。
 - **删除**：操作前有二次确认（默认按钮是「否」）；不可恢复，平时建议用归档。
 - **导出 Markdown**：导出当前视图 / 当前搜索结果；按创建时间从旧到新排列，包含导出时间、范围、置顶/提醒/归档/更新时间标记。默认存到「文档」目录。
+- **AI 通道**：`dist\shouji-cli.exe` 让同一个会话里的 AI 直接查、看、新建、改正文、归档/恢复同一份 `notes.json`；所有写入先预览，用户确认后加 `--confirm` 才落盘；App 开着时 500ms 内自动刷新。命令与协议见 [docs/AI-CHANNEL.md](docs/AI-CHANNEL.md)。
 - **设置**：四个快捷键预设、开机自动启动开关、打开数据文件夹。
 - **数据安全**：记录只存本地；保存先写临时文件再替换，上一版留在 `notes.json.bak`；主文件损坏时自动从备份恢复并把损坏文件另存为 `notes.json.corrupt-...`。
 
@@ -93,10 +94,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uninstall.ps1 -Remov
 ```powershell
 cd D:\项目\111
 
-# 1. 构建 dist\ 下的 4 个发布文件
+# 1. 构建 dist\ 下的 5 个发布文件（含 shouji-cli.exe）
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build.ps1
 
-# 2. 15 个核心库测试（存储、搜索、排序、提醒、备份恢复、导出、设置）
+# 2. 23 个核心库测试（存储、搜索、排序、提醒、备份恢复、导出、设置、外部重载）+ 43 项 CLI 端到端检查
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test.ps1
 
 # 3. 端到端 UI 冒烟（会先结束正在运行的随手记！）
@@ -111,11 +112,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ui-smoke.ps1
 | --- | --- |
 | `src\ShouJi.Core\` | 纯存储/模型层：笔记、JSON 持久化、备份恢复、搜索、Markdown 导出、设置 |
 | `src\ShouJi.App\` | WinForms 界面与 Windows 集成：主窗、速记窗、编辑/提醒/设置弹窗、桌面便签、托盘、全局热键 |
-| `tests\ShouJi.Tests\` | 无依赖的 C# 测试运行器（15 项） |
+| `src\ShouJi.Cli\` | AI 通道命令行：查、看、新建、改正文、归档/恢复（写前必须预览，`--confirm` 才落盘） |
+| `tests\ShouJi.Tests\` | 无依赖的 C# 测试运行器（23 项，含外部重载一致性） |
 | `tests\ShouJi.UiSmoke\` | 端到端 UI 冒烟（模拟 Win32 消息 + 实际屏幕截图） |
-| `scripts\` | 构建、测试、UI 冒烟、安装卸载、截图工具 |
-| `docs\` | 产品说明、验收记录、决策、交接状态、截图 |
-| `dist\` | 可直接运行的发布文件：`ShouJi.exe`、`ShouJi.Core.dll`、`ShouJi.exe.config`、`System.Web.Extensions.dll` |
+| `scripts\` | 构建、测试、UI 冒烟、CLI 测试、AI 通道测速、安装卸载、截图工具 |
+| `docs\` | 产品说明、验收记录、决策、交接状态、AI 通道指南、测速记录、截图 |
+| `dist\` | 可直接运行的发布文件：`ShouJi.exe`、`ShouJi.Core.dll`、`ShouJi.exe.config`、`System.Web.Extensions.dll`、`shouji-cli.exe` |
 
 开发入口和交接请先读 [docs/STATE.md](docs/STATE.md)，设计取舍见 [docs/DECISIONS.md](docs/DECISIONS.md)，验收见 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)，需求与边界见 [docs/PRODUCT.md](docs/PRODUCT.md)。
 
@@ -125,5 +127,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ui-smoke.ps1
 - 提醒只在随手记运行期间触发；程序完全退出后不会响。重新打开会补弹未提醒的到期项。
 - 归档和删除都不可恢复；`.bak` 只保留上一版，不是完整版本历史。
 - v1.0 的提醒是一次性的，没有重复提醒/稍后再响选项。
+- AI 通道（`shouji-cli.exe`）首批只做查、看、新建、改正文、归档/恢复；不做删除、提醒、贴到桌面。App 与 CLI 同时写是「最后写入者胜」（个人单用户，不要并行写）；细节见 [docs/AI-CHANNEL.md](docs/AI-CHANNEL.md)。
 - 默认 150% DPI 的主屏上做过完整 UI 冒烟；多显示器、不同缩放比例切换后建议再人工检查一次。
 - 详见验收文档里的「未自动化覆盖」清单。

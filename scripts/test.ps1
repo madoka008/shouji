@@ -27,3 +27,7 @@ if ($LASTEXITCODE -ne 0) { throw 'test compile failed' }
 Write-Host '== run tests =='
 & (Join-Path $testsDir 'ShouJi.Tests.exe')
 if ($LASTEXITCODE -ne 0) { throw "test run failed (exit $LASTEXITCODE)" }
+
+Write-Host '== CLI end-to-end tests =='
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'test-cli.ps1')
+if ($LASTEXITCODE -ne 0) { throw "CLI test run failed (exit $LASTEXITCODE)" }

@@ -18,6 +18,10 @@ namespace ShouJi.Core
 
         private readonly object _gate = new object();
         private List<Note> _notes = new List<Note>();
+        private bool _hasFileState;
+        private bool _fileExistsAtLastSync;
+        private long _fileLengthAtLastSync;
+        private DateTime _fileLastWriteUtcAtLastSync;
 
         public string FilePath { get; private set; }
         public string BackupPath { get; private set; }
@@ -39,6 +43,76 @@ namespace ShouJi.Core
                 Directory.CreateDirectory(directory);
 
             LoadInitial();
+            CaptureFileState();
+        }
+
+        private void CaptureFileState()
+        {
+            FileInfo info = new FileInfo(FilePath);
+            if (info.Exists)
+            {
+                _fileExistsAtLastSync = true;
+                _fileLengthAtLastSync = info.Length;
+                _fileLastWriteUtcAtLastSync = info.LastWriteTimeUtc;
+            }
+            else
+            {
+                _fileExistsAtLastSync = false;
+                _fileLengthAtLastSync = 0;
+                _fileLastWriteUtcAtLastSync = DateTime.MinValue;
+            }
+            _hasFileState = true;
+        }
+
+        /// <summary>
+        /// 调用方必须持有 _gate。主文件被其他进程（例如 shouji-cli）改动过时返回 true。
+        /// 主文件不存在不算外部改动：保留内存里的记录，不主动写盘。
+        /// </summary>
+        private bool HasExternalChangeLocked()
+        {
+            if (!File.Exists(FilePath))
+                return false;
+            if (!_hasFileState || !_fileExistsAtLastSync)
+                return true;
+            FileInfo info = new FileInfo(FilePath);
+            return info.Length != _fileLengthAtLastSync
+                   || info.LastWriteTimeUtc != _fileLastWriteUtcAtLastSync;
+        }
+
+        /// <summary>
+        /// 调用方必须持有 _gate。读取失败会抛出异常并保持内存中的旧记录不变。
+        /// </summary>
+        private bool TryReloadIfChangedLocked()
+        {
+            if (!HasExternalChangeLocked())
+                return false;
+            List<Note> reloaded = ReadNotesFile(FilePath);
+            _notes = reloaded;
+            CaptureFileState();
+            return true;
+        }
+
+        /// <summary>
+        /// 主数据文件被其他进程改动后重新载入；返回是否发生了重载。
+        /// 每次修改前也会隐式做同样的检查，避免界面用旧内存覆盖外部写入。
+        /// </summary>
+        public bool ReloadIfChanged()
+        {
+            bool reloaded;
+            lock (_gate)
+            {
+                reloaded = TryReloadIfChangedLocked();
+            }
+            if (reloaded)
+                RaiseChanged();
+            return reloaded;
+        }
+
+        private void RaiseChanged()
+        {
+            EventHandler handler = Changed;
+            if (handler != null)
+                handler(this, EventArgs.Empty);
         }
 
         private static JavaScriptSerializer NewSerializer()
@@ -329,6 +403,7 @@ namespace ShouJi.Core
                 {
                     File.Move(tempPath, FilePath);
                 }
+                CaptureFileState();
             }
             catch
             {
@@ -347,24 +422,34 @@ namespace ShouJi.Core
 
         private void Mutate(Action<List<Note>> mutation)
         {
-            lock (_gate)
+            bool reloaded = false;
+            try
             {
-                List<Note> snapshot = CloneNotes(_notes);
-                try
+                lock (_gate)
                 {
-                    mutation(_notes);
-                    SaveLocked();
-                }
-                catch
-                {
-                    _notes = snapshot;
-                    throw;
+                    // 外部进程可能刚改过文件；先同步，保证下面的修改不会覆盖它。
+                    reloaded = TryReloadIfChangedLocked();
+                    List<Note> snapshot = CloneNotes(_notes);
+                    try
+                    {
+                        mutation(_notes);
+                        SaveLocked();
+                    }
+                    catch
+                    {
+                        _notes = snapshot;
+                        throw;
+                    }
                 }
             }
-
-            EventHandler handler = Changed;
-            if (handler != null)
-                handler(this, EventArgs.Empty);
+            catch
+            {
+                // 修改失败不回滚“刚刚从外部重载”这件事；让界面至少能看到外部的新状态。
+                if (reloaded)
+                    RaiseChanged();
+                throw;
+            }
+            RaiseChanged();
         }
 
         private static Note FindOrThrow(List<Note> notes, string id)

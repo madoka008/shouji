@@ -35,6 +35,14 @@ namespace ShouJi.Tests
                 Run("CorruptSettingsFallback", TestCorruptSettingsFallback);
                 Run("ChangedEventOnlyOnSuccess", TestChangedEventOnlyOnSuccess);
                 Run("LongTextAndUnicode", TestLongTextAndUnicode);
+                Run("ReloadSeesExternalAdd", ReloadTests.ReloadSeesExternalAdd);
+                Run("ReloadSeesExternalEditAndArchive", ReloadTests.ReloadSeesExternalEditAndArchive);
+                Run("ReloadDetectsSameLengthEdit", ReloadTests.ReloadDetectsSameLengthEdit);
+                Run("MutateReloadsBeforeWriting", ReloadTests.MutateReloadsBeforeWriting);
+                Run("ReloadAfterInitialEmptyFile", ReloadTests.ReloadAfterInitialEmptyFile);
+                Run("CorruptExternalFileKeepsMemory", ReloadTests.CorruptExternalFileKeepsMemory);
+                Run("FailedMutateAfterReloadStillNotifies", ReloadTests.FailedMutateAfterReloadStillNotifies);
+                Run("ReloadIgnoresMissingFile", ReloadTests.ReloadIgnoresMissingFile);
             }
             finally
             {

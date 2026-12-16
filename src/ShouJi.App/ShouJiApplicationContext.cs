@@ -25,6 +25,8 @@ namespace ShouJi.App
         private ContextMenuStrip _trayMenu;
         private ToolStripMenuItem _quickMenuItem;
         private Timer _reminderTimer;
+        private Timer _externalReloadTimer;
+        private string _externalReloadErrorLogged;
         private ToastForm _toast;
         private StickyManager _stickies;
         private EventWaitHandle _showMainEvent;
@@ -134,6 +136,7 @@ namespace ShouJi.App
 
             _notes.Changed += OnNotesChanged;
             _stickies.SyncFromStore();
+            SetupExternalReloadTimer();
 
             if (_notes.LoadedFromBackup && !string.IsNullOrEmpty(_notes.LoadNotice))
             {
@@ -236,6 +239,36 @@ namespace ShouJi.App
                 if (!_isExiting)
                     _reminderTimer.Start();
             };
+        }
+
+        private void SetupExternalReloadTimer()
+        {
+            _externalReloadTimer = new Timer();
+            _externalReloadTimer.Interval = 500;
+            _externalReloadTimer.Tick += delegate
+            {
+                try
+                {
+                    if (_notes.ReloadIfChanged())
+                    {
+                        _externalReloadErrorLogged = null;
+                        AppLog.Info("检测到外部更新，已重新载入记录。");
+                    }
+                    else
+                    {
+                        _externalReloadErrorLogged = null;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    if (!string.Equals(_externalReloadErrorLogged, ex.Message, StringComparison.Ordinal))
+                    {
+                        _externalReloadErrorLogged = ex.Message;
+                        AppLog.Error("读取外部更新失败", ex);
+                    }
+                }
+            };
+            _externalReloadTimer.Start();
         }
 
         private void SetupActivationEvents()
@@ -518,6 +551,7 @@ namespace ShouJi.App
             _stopping = true;
             AppLog.Info("随手记正在退出。");
             try { if (_reminderTimer != null) _reminderTimer.Stop(); } catch { }
+            try { if (_externalReloadTimer != null) _externalReloadTimer.Stop(); } catch { }
             try { if (_hotkeys != null) _hotkeys.Unregister(); } catch { }
             try { if (_tray != null) _tray.Visible = false; } catch { }
             try { if (_toast != null) { _toast.Close(); _toast = null; } } catch { }
@@ -536,6 +570,7 @@ namespace ShouJi.App
                     _notes.Changed -= OnNotesChanged;
                 try { if (_hotkeys != null) _hotkeys.Unregister(); } catch { }
                 try { if (_reminderTimer != null) { _reminderTimer.Stop(); _reminderTimer.Dispose(); _reminderTimer = null; } } catch { }
+                try { if (_externalReloadTimer != null) { _externalReloadTimer.Stop(); _externalReloadTimer.Dispose(); _externalReloadTimer = null; } } catch { }
                 try { if (_tray != null) { _tray.Visible = false; _tray.Dispose(); _tray = null; } } catch { }
                 try { if (_trayMenu != null) { _trayMenu.Dispose(); _trayMenu = null; } } catch { }
                 try { if (_stickies != null) { _stickies.Dispose(); _stickies = null; } } catch { }

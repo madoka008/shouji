@@ -47,3 +47,12 @@
 ## AD-11：构建脚本与编码
 
 Windows PowerShell 5.1 会把无 BOM 的 UTF-8 `.ps1` 当 ANSI，中文脚本会 ParserError。所有 `.ps1` 保持纯 ASCII，中文只出现在 C#（csc 统一 `/codepage:65001`）与 Markdown 文档。`dist` 必须带 `ShouJi.exe.config`（PerMonitorV2 DPI 配置）及 `System.Web.Extensions.dll`（Core 的 JSON 序列化依赖），否则会出现缩放异常或运行时找不到程序集。
+
+## AD-12：AI 通道用独立 CLI，读写同一份 notes.json
+
+微信 ClawBot 同一会话里的 AI 要能查/改随手记，又不想把整个文件塞进上下文。方案：新增 `shouji-cli.exe`（C# 5，.NET 4.8，引用 `ShouJi.Core.dll`），不引入 MCP server、HTTP 服务或第二份镜像数据。命令：`search` / `get` / `add` / `edit` / `archive` / `restore`。所有写命令默认只预览，必须再次带 `--confirm` 才落盘（用户明确确认协议）；首批写范围只有新建、改正文、归档/恢复（不做删除、提醒、贴便签）。
+
+- CLI 每次启动都读文件最新内容；search 只打印短 id + 120 字摘要，`get` 才给全文，降低上下文文本量（200 条合成笔记：搜索+取一条 -98.8%，编辑预览+确认 -99.1%；见 [BENCHMARK.md](BENCHMARK.md)）。**墙钟耗时没有 100×**：每条命令含 .NET 进程启动约 85–194ms，进程内整份解析只要约 5ms——收益在上下文体积，不在机器时间。
+- App 与 CLI 并存的同步：`NoteStore` 记录文件长度与修改时间戳，`ReloadIfChanged()` 由 500ms 的 WinForms 定时器调用，检测到外部改动就重载并触发原有 `Changed` → 主窗/便签自动刷新；`Mutate` 写前也先重载，避免旧内存覆盖 CLI 写入。若外部文件损坏，重载抛错并保留内存旧记录；定时器错误日志按消息去重。不做跨进程事务；个人单用户，最后写入者胜。
+- 放弃的方案：MCP server / 常驻 HTTP 服务（新依赖、端口、生命周期）；把 notes.json 转成 Markdown 镜像（两份真相）；删除接口（风险高，不在用户批准的第一批）；让 AI 直接读整份 JSON（上下文太大）。
+- 测试：`tests\ShouJi.Tests\ReloadTests.cs` 8 项；`scripts\test-cli.ps1` 43 项端到端；UI 冒烟外部 CLI 写入 → 主窗刷新。

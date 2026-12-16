@@ -289,6 +289,37 @@ namespace ShouJi.UiSmoke
                 SetText(searchBox, string.Empty);
                 WaitUntil(delegate { return HasChildWithText(_main, "共 1 条记录"); }, 4000, "cleared search restores count");
 
+                Step("external CLI write refreshes the open main window");
+                string cliExe = Path.Combine(Path.GetDirectoryName(_exe), "shouji-cli.exe");
+                Assert(File.Exists(cliExe), "shouji-cli.exe missing next to ShouJi.exe");
+                Process externalAdd = Process.Start(new ProcessStartInfo
+                {
+                    FileName = cliExe,
+                    Arguments = "--data-dir \"" + _dataDir + "\" add --confirm -- 外部写入测试",
+                    UseShellExecute = false,
+                    WorkingDirectory = Path.GetDirectoryName(_exe)
+                });
+                Assert(externalAdd != null, "external CLI process did not start");
+                Assert(externalAdd.WaitForExit(10000), "external CLI process did not exit");
+                Assert(externalAdd.ExitCode == 0, "external CLI add failed: " + externalAdd.ExitCode);
+                externalAdd.Dispose();
+                WaitUntil(delegate { return HasButton(_main, "全部 2"); }, 5000, "main window shows externally added note");
+                WaitUntil(delegate { return SafeRead(_logPath).IndexOf("检测到外部更新", StringComparison.Ordinal) >= 0; },
+                    5000, "external reload logged");
+                Assert(LoadNotes().Count == 2, "external add should leave two notes");
+                Thread.Sleep(200);
+                Screenshot(_main, Shot("11b-main-external-reload.png"));
+                NoteStore cleanupStore = new NoteStore(_notesPath);
+                Note addedExternally = null;
+                foreach (Note candidate in cleanupStore.Query(null, NoteView.All))
+                {
+                    if (candidate.Text == "外部写入测试")
+                        addedExternally = candidate;
+                }
+                Assert(addedExternally != null, "externally added note not found on disk");
+                cleanupStore.Delete(addedExternally.Id);
+                WaitUntil(delegate { return HasButton(_main, "全部 1"); }, 5000, "main window follows external delete");
+
                 Step("main WM_CLOSE hides to tray and a second launch brings it back");
                 PostMessage(_main, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
                 WaitUntil(delegate { return !IsWindowVisible(_main); }, 4000, "main hides on WM_CLOSE");

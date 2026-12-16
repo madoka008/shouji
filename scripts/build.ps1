@@ -39,6 +39,15 @@ Copy-Item -LiteralPath (Join-Path $root 'src\ShouJi.App\App.config') `
     -Destination (Join-Path $dist 'ShouJi.exe.config') -Force
 Copy-Item -LiteralPath $webExt -Destination (Join-Path $dist 'System.Web.Extensions.dll') -Force
 
+$cliFiles = @(Get-ChildItem -LiteralPath (Join-Path $root 'src\ShouJi.Cli') -Filter '*.cs' |
+    Sort-Object Name | ForEach-Object { $_.FullName })
+if ($cliFiles.Count -eq 0) { throw 'CLI source files not found' }
+
+Write-Host '== build shouji-cli.exe =='
+& $csc @common '/target:exe' ('/out:' + (Join-Path $dist 'shouji-cli.exe')) `
+    '/r:System.dll' '/r:System.Core.dll' ('/r:' + (Join-Path $dist 'ShouJi.Core.dll')) @cliFiles
+if ($LASTEXITCODE -ne 0) { throw "ShouJi.Cli build failed (exit $LASTEXITCODE)" }
+
 Write-Host ''
 Write-Host ('BUILD OK: ' + (Join-Path $dist 'ShouJi.exe'))
 Get-ChildItem -LiteralPath $dist -File | Select-Object Name, Length | Format-Table -AutoSize
