@@ -80,7 +80,7 @@ namespace ShouJi.App
             {
                 HotkeyOption option = _hotkeys == null ? null : _hotkeys.Current;
                 if (option == null)
-                    option = HotkeyOptions.Find(_settings.HotkeyPreset);
+                    option = HotkeyOptions.Resolve(_settings.HotkeyPreset);
                 if (option == null)
                     option = HotkeyOptions.Default;
                 return option.DisplayName;
@@ -108,7 +108,7 @@ namespace ShouJi.App
             _notes = new NoteStore(Path.Combine(_dataDirectory, "notes.json"));
 
             _messageWindow = new MessageWindow(this);
-            HotkeyOption hotkey = HotkeyOptions.Find(_settings.HotkeyPreset);
+            HotkeyOption hotkey = HotkeyOptions.Resolve(_settings.HotkeyPreset);
             if (hotkey == null)
             {
                 hotkey = HotkeyOptions.Default;
@@ -404,7 +404,7 @@ namespace ShouJi.App
 
             HotkeyOption oldRegistered = _hotkeys.Current;
             bool wasRegistered = oldRegistered != null;
-            HotkeyOption fallbackOld = oldRegistered ?? HotkeyOptions.Find(_settings.HotkeyPreset) ?? HotkeyOptions.Default;
+            HotkeyOption fallbackOld = oldRegistered ?? HotkeyOptions.Resolve(_settings.HotkeyPreset) ?? HotkeyOptions.Default;
             bool oldAutoStart;
             try { oldAutoStart = AutoStartManager.IsEnabled(); }
             catch (Exception ex)

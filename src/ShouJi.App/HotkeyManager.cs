@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.Windows.Forms;
+using ShouJi.Core;
 
 namespace ShouJi.App
 {
@@ -47,6 +49,47 @@ namespace ShouJi.App
                     return All[i];
             }
             return null;
+        }
+
+        /// <summary>先找 4 个预设，再按 "Ctrl+P" 之类的规范名解析用户自定义组合。</summary>
+        public static HotkeyOption Resolve(string name)
+        {
+            HotkeyOption preset = Find(name);
+            if (preset != null)
+                return preset;
+            return FromSpec(HotkeySpecs.Parse(name));
+        }
+
+        private static HotkeyOption FromSpec(HotkeySpec spec)
+        {
+            if (spec == null)
+                return null;
+            return new HotkeyOption(spec.Name, spec.DisplayName, spec.Modifiers, spec.VirtualKey);
+        }
+
+        /// <summary>把录制到的 WinForms 按键数据变成快捷键；失败时给出中文原因。</summary>
+        public static HotkeyOption TryFromKeys(Keys keyData, out string error)
+        {
+            error = null;
+            Keys modifiers = keyData & Keys.Modifiers;
+            bool ctrl = (modifiers & Keys.Control) == Keys.Control;
+            bool alt = (modifiers & Keys.Alt) == Keys.Alt;
+            bool shift = (modifiers & Keys.Shift) == Keys.Shift;
+            Keys code = keyData & Keys.KeyCode;
+
+            if (!ctrl && !alt && !shift)
+            {
+                error = "自定义快捷键至少要按一个 Ctrl、Alt 或 Shift 修饰键（例如 Ctrl+P）。";
+                return null;
+            }
+
+            HotkeySpec spec = HotkeySpecs.Create(ctrl, alt, shift, false, (uint)code);
+            if (spec == null)
+            {
+                error = "这个按键不能做快捷键，请用字母、数字、F1–F24、空格等普通键。";
+                return null;
+            }
+            return FromSpec(spec);
         }
 
         public static HotkeyOption Default

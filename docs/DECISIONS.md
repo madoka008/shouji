@@ -55,4 +55,15 @@ Windows PowerShell 5.1 会把无 BOM 的 UTF-8 `.ps1` 当 ANSI，中文脚本会
 - CLI 每次启动都读文件最新内容；search 只打印短 id + 120 字摘要，`get` 才给全文，降低上下文文本量（200 条合成笔记：搜索+取一条 -98.8%，编辑预览+确认 -99.1%；见 [BENCHMARK.md](BENCHMARK.md)）。**墙钟耗时没有 100×**：每条命令含 .NET 进程启动约 85–194ms，进程内整份解析只要约 5ms——收益在上下文体积，不在机器时间。
 - App 与 CLI 并存的同步：`NoteStore` 记录文件长度与修改时间戳，`ReloadIfChanged()` 由 500ms 的 WinForms 定时器调用，检测到外部改动就重载并触发原有 `Changed` → 主窗/便签自动刷新；`Mutate` 写前也先重载，避免旧内存覆盖 CLI 写入。若外部文件损坏，重载抛错并保留内存旧记录；定时器错误日志按消息去重。不做跨进程事务；个人单用户，最后写入者胜。
 - 放弃的方案：MCP server / 常驻 HTTP 服务（新依赖、端口、生命周期）；把 notes.json 转成 Markdown 镜像（两份真相）；删除接口（风险高，不在用户批准的第一批）；让 AI 直接读整份 JSON（上下文太大）。
-- 测试：`tests\ShouJi.Tests\ReloadTests.cs` 8 项；`scripts\test-cli.ps1` 43 项端到端；UI 冒烟外部 CLI 写入 → 主窗刷新。
+- 测试：`tests\ShouJi.Tests\ReloadTests.cs` 9 项；`scripts\test-cli.ps1` 43 项端到端；UI 冒烟外部 CLI 写入 → 主窗刷新。
+
+## AD-13：自定义快捷键：纯解析放 Core + 设置里录制
+
+用户反馈 4 个预设不合手（例：Ctrl+P）。在保留 4 个预设的前提下，允许录制一个「至少一个 Ctrl/Alt/Shift/Win 修饰键 + 一个普通键」的组合。
+
+- **解析/格式化**放 `ShouJi.Core.HotkeySpec.cs`（无 WinForms 依赖，核心测试可直接覆盖）：规范名 `Ctrl+Shift+P`（固定顺序 Ctrl→Alt→Shift→Win）；显示 `Ctrl + Shift + P`（Space 显示「空格」，沿用旧预设显示）。支持字母、数字、F1–F24、空格及常见导航键；拒绝无修饰键/无普通键/两个普通键/未知键。
+- **存储**继续用 `AppSettings.HotkeyPreset` 的字符串（自定义就是 `Ctrl+P` 这类规范名），不加新字段。上下文里所有读取 `HotkeyPreset` 的位置改为 `HotkeyOptions.Resolve` = 先 `Find` 预设，再 `HotkeySpecs.Parse`。解析失败仍回退默认 `Ctrl+Alt+N` 并写回（旧行为）。
+- **录制 UI**：`SettingsForm` 新增只读 `TextBox` + 「录制快捷键」按钮；点击后由 `Form.ProcessCmdKey` 捕获按键，修饰键单独按忽略，Esc 取消，`HotkeyOptions.TryFromKeys(Keys keyData)` 转选项并给中文错误。成功则显示 `Ctrl + P` 并把预设 ComboBox 置 `SelectedIndex=-1`；用户再选预设会清掉自定义。设置窗加高 492→492×460；4 个预设在 ComboBox 的顺序不变（UI 冒烟按索引选预设）。
+- **注册与回滚**：复用 `ShouJiApplicationContext.TryUpdateSettings` 原有事务：注册失败恢复旧热键、旧开机启动与旧设置值，`SettingsForm` 弹错并保持打开。Win 组合只在解析层支持，录制不提供（WinForms 按键数据没有 Win 修饰键，Windows 壳层会先接管 Win 组合；不支持低级钩子是刻意的，避免额外复杂度）。
+- **测试**：核心解析 5 项；UI 冒烟用 `keybd_event` 合成真实键盘按 Ctrl+P 录制并保存（断言前台窗口），再在主窗按 Ctrl+P 验证真的呼出速记窗，重启后日志验证 `Ctrl + P` 仍被注册。
+- **附带修复**：UI 冒烟暴露出并发 `new NoteStore` 撞上 `File.Replace` 瞬时 IOException 时会被误判为「损坏」并用 `.bak` 覆盖主文件。`LoadInitial` 已加短暂重试（4×30ms）与「主文件暂时不存在且 .bak 存在也稍等再确认」；新增 `TransientLockDoesNotTriggerBackupRecovery` 测试。详见 STATE。

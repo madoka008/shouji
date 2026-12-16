@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Threading;
 using System.Web.Script.Serialization;
 
 namespace ShouJi.Core
@@ -124,20 +125,44 @@ namespace ShouJi.Core
 
         private void LoadInitial()
         {
-            bool hadMain = File.Exists(FilePath);
             Exception primaryError = null;
 
-            if (hadMain)
+            // 另一个进程（例如随手记 App 或 shouji-cli）可能正好在执行
+            // File.Replace：主文件会短暂被占用/消失。这种瞬时 IO 失败
+            // 不能当成“数据损坏”去隔离主文件并拿旧备份覆盖它，所以先重试。
+            for (int attempt = 0; attempt < 4; attempt++)
             {
-                try
+                if (File.Exists(FilePath))
                 {
-                    _notes = ReadNotesFile(FilePath);
-                    return;
+                    try
+                    {
+                        _notes = ReadNotesFile(FilePath);
+                        return;
+                    }
+                    catch (IOException ex)
+                    {
+                        primaryError = ex;
+                    }
+                    catch (UnauthorizedAccessException ex)
+                    {
+                        primaryError = ex;
+                    }
+                    catch (Exception ex)
+                    {
+                        primaryError = ex;
+                        break; // 内容/格式错误：才考虑从备份恢复
+                    }
                 }
-                catch (Exception ex)
+                else
                 {
-                    primaryError = ex;
+                    // 主文件不在：没有备份就是全新数据目录；有备份就稍等再确认，
+                    // 避免把替换的瞬间误判成“主文件丢失”。
+                    if (!File.Exists(BackupPath) || attempt == 3)
+                        break;
                 }
+
+                if (attempt < 3)
+                    Thread.Sleep(30);
             }
 
             if (File.Exists(BackupPath))
@@ -157,7 +182,7 @@ namespace ShouJi.Core
                 _notes = recovered;
                 LoadedFromBackup = true;
                 string quarantinePath = null;
-                if (hadMain)
+                if (File.Exists(FilePath))
                 {
                     try
                     {

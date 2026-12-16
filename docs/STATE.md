@@ -1,30 +1,30 @@
 # 随手记 · 交接状态
 
-更新：2026-12-17 01:46（Asia/Tokyo）／作者：本次会话（lead）
+更新：2026-12-17 02:05（Asia/Tokyo）／作者：本次会话（lead）
 
 ## 当前状态（可直接使用）
 
-v1.0 + **AI 读写通道（shouji-cli.exe）** 已完成、已构建、已通过自动测试。下一步是用户已同意的**自定义热键录制**（见下）。
+v1.0 + **AI 读写通道（shouji-cli.exe）** + **自定义快捷键录制** 已完成、已构建、已通过自动测试。
 
-最近验证（同一构建，2026-12-17 01:39）：
+最近验证（同一构建，2026-12-17 02:03）：
 
 - `scripts\build.ps1` → 生成 `dist\` 5 个文件
-- `scripts\test.ps1` → 核心 `RESULT passed=23 failed=0`（原 15 项 + 外部重载 8 项）；CLI 端到端 `CLI_TEST passed=43 failed=0`
-- `scripts\ui-smoke.ps1` → `UI_SMOKE_PASS`；数据目录 `artifacts\ui-smoke\ui-data-20261217-013914`；新增第 11b 步「外部 CLI 写入 → 主窗 500ms 内刷新 → 清理后恢复」
+- `scripts\test.ps1` → 核心 `RESULT passed=29 failed=0`；CLI 端到端 `CLI_TEST passed=43 failed=0`
+- `scripts\ui-smoke.ps1` → `UI_SMOKE_PASS`；数据目录 `artifacts\ui-smoke\ui-data-20261217-020337`
 - `scripts\benchmark-ai-channel.ps1` → 200 条合成笔记：读路径上下文 -98.8%（84×），编辑预览+确认 -99.1%（113×）；**墙钟耗时没有 100×**（CLI 每条约 85–194ms，含进程启动），详见 [BENCHMARK.md](BENCHMARK.md)
 
 产物（dist\）：
 
 - `ShouJi.exe`、`ShouJi.Core.dll`、`ShouJi.exe.config`（PerMonitorV2，不能省）、`System.Web.Extensions.dll`（`JavaScriptSerializer` 依赖）
-- **新增 `shouji-cli.exe`**（约 12KB，引用 ShouJi.Core.dll；同目录三个依赖要一起分发）
+- `shouji-cli.exe`（约 12KB，引用 ShouJi.Core.dll；同目录三个依赖要一起分发）
 
-截图：`docs\screenshots\`（最近成功轮次的手工归档）。UI 冒烟新增 `11b-main-external-reload.png`（在 `artifacts\ui-smoke\ui-shots`）。
+截图：`docs\screenshots\`（由本次成功 UI 冒烟归档，15 张，含新增 `settings-custom-hotkey.png`、`main-external-reload.png`）。
 
 ## 新会话从这里接
 
 1. 读 [AI-CHANNEL.md](AI-CHANNEL.md)（给 AI 的操作协议）、本文件、必要时 [DECISIONS.md](DECISIONS.md)、[ACCEPTANCE.md](ACCEPTANCE.md)、[BENCHMARK.md](BENCHMARK.md)。
-2. 看 `git status` 与 `git log --oneline -5`。本轮改动已 commit；origin 推送见下方「网络」。
-3. 改代码前读 `src\ShouJi.App\ShouJiApplicationContext.cs`（控制器/托盘/热键/设置/提醒/外部重载定时器）、`MainForm.cs`、`SettingsForm.cs`、`HotkeyManager.cs`；核心 API 在 `src\ShouJi.Core\NoteStore.cs`；CLI 在 `src\ShouJi.Cli\Program.cs`。
+2. 看 `git status` 与 `git log --oneline -5`。本轮改动已 commit 并 push 到 `origin/master`（见 log）。
+3. 改代码前读 `src\ShouJi.App\ShouJiApplicationContext.cs`（控制器/托盘/热键/设置/提醒/外部重载定时器）、`MainForm.cs`、`SettingsForm.cs`、`HotkeyManager.cs`；核心 API 在 `src\ShouJi.Core\NoteStore.cs`（含 `ReloadIfChanged`）与 `HotkeySpec.cs`；CLI 在 `src\ShouJi.Cli\Program.cs`。
 4. 改完按顺序跑：`scripts\build.ps1` → `scripts\test.ps1` → `scripts\ui-smoke.ps1`。UI 冒烟会**强制结束所有 ShouJi 进程**，不要在用户正在用的时候跑。
 
 常用命令（PowerShell）：
@@ -39,61 +39,87 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\benchmark-ai-channel
 git status
 ```
 
-## 本轮新增（AI 通道）
+## 本轮新增（AI 通道，commit 8e648b3）
 
 - `src\ShouJi.Cli\Program.cs`：`search` / `get` / `add` / `edit` / `archive` / `restore` / `help`。
   - `--data-dir <dir>` 或 `--data-dir=<dir>` 可在任意位置；默认 `SHOUJI_DATA_DIR` → `%LOCALAPPDATA%\ShouJi`。
   - **写命令不带 `--confirm` 只打印预览，不写盘**；确认后同样参数加 `--confirm` 才执行。首批写范围只有新建、改正文、归档/恢复（不做删除/提醒/贴便签）。
   - `search` 默认 `all` = 未归档，`--view archived|pinned`；默认 limit 10，最大 200；每行首列 8 位短 id + 日期 + 标记 + 120 字摘要。`get` 要 ≥4 位前缀，同时查未归档与归档，打印全文。
   - 多行正文用 `--stdin`（UTF-8）；`edit` 是整段替换。用法错误退出 64，数据异常退出 1。
-- `src\ShouJi.Core\NoteStore.cs`：记录 `_fileExistsAtLastSync/_fileLengthAtLastSync/_fileLastWriteUtcAtLastSync`；`CaptureFileState()`；`ReloadIfChanged()`（500ms 定时器调用，重载后触发 `Changed`）；`Mutate()` 写前 `TryReloadIfChangedLocked()`，避免旧内存覆盖 CLI 写入；外部文件损坏时抛错并保留内存旧记录；文件消失不算外部改动（不丢内存）。
-- `src\ShouJi.App\ShouJiApplicationContext.cs`：`_externalReloadTimer`（500ms，`SetupExternalReloadTimer()`，Exit/Dispose 停止）；成功重载写日志「检测到外部更新，已重新载入记录。」；错误日志按消息去重（`_externalReloadErrorLogged`）。
-- `scripts\build.ps1`：编译 `src\ShouJi.Cli\*.cs` → `dist\shouji-cli.exe`（`/target:exe`，引用 `ShouJi.Core.dll`）。
-- `scripts\test-cli.ps1`（纯 ASCII，43 项）：隔离 `artifacts\cli-test-*` 上验证预览不写盘、confirm 写入、stdin 多行、search/view/limit、get、edit、archive/restore、错误退出码；`scripts\test.ps1` 末尾会调用它。
-- `tests\ShouJi.Tests\ReloadTests.cs`（8 项）与 `Program.cs` 注册。
-- `tests\ShouJi.UiSmoke\Program.cs`：第 11b 步用真实的 `shouji-cli.exe add --confirm` 外部写入，等主窗显示「全部 2」和日志，再删掉外部记录验证回到「全部 1」；截图 `11b-main-external-reload.png`。
-- `scripts\benchmark-ai-channel.ps1`、`docs\BENCHMARK.md`、`docs\AI-CHANNEL.md`、README 更新、DECISIONS AD-12。
+- `NoteStore`：记录文件状态（存在/长度/mtime）；`ReloadIfChanged()`（重载后触发 `Changed`）；`Mutate()` 写前 `TryReloadIfChangedLocked()`，避免旧内存覆盖 CLI 写入；外部文件损坏时抛错并保留内存旧记录；文件消失不算外部改动（不丢内存）。
+- `ShouJiApplicationContext`：`_externalReloadTimer`（500ms，`SetupExternalReloadTimer()`，Exit/Dispose 停止）；成功重载写日志「检测到外部更新，已重新载入记录。」；错误日志按消息去重（`_externalReloadErrorLogged`）。
+- `scripts\build.ps1`：编译 `src\ShouJi.Cli\*.cs` → `dist\shouji-cli.exe`。
+- `scripts\test-cli.ps1`（纯 ASCII，43 项）并已挂到 `scripts\test.ps1` 末尾。
+- `tests\ShouJi.Tests\ReloadTests.cs`（共 9 项，含下面的瞬时锁重试回归）；`tests\ShouJi.UiSmoke\Program.cs` 第 11b 步外部 CLI 写入 → 主窗刷新 → 清理。
+- `scripts\benchmark-ai-channel.ps1`、`docs\BENCHMARK.md`、`docs\AI-CHANNEL.md`、README/DECISIONS AD-12。
 
-## 接下来（已与用户约定，按顺序）
+## 本轮新增（自定义快捷键，第二个 commit）
 
-1. **自定义热键（下一步，尚未实现）**：
-   - 用户痛点：预设不合手，「ctrl+p 就不错」。要求支持录制形如 `Ctrl+P` 的组合（至少一个 Ctrl/Alt/Shift/Win 修饰键 + 一个普通键），**保留 4 个预设**，注册失败要提示并保存回滚。
-   - 设计草案（上一轮共识）：`HotkeyOption` 的解析/格式化 + 录制控件加到 `SettingsForm`；存到 `AppSettings.HotkeyPreset`（任意合法字符串）；`ShouJiApplicationContext` 构造、`CurrentHotkeyDisplay`、`TryUpdateSettings` 中凡 `HotkeyOptions.Find(settings.HotkeyPreset)` 的地方都要换成「先 Find 预设，失败再解析自定义」；解析失败仍回退默认 `Ctrl+Alt+N`；`TryUpdateSettings` 已有注册失败回滚逻辑，复用。
-   - 可把纯解析放到 Core（便于单测）或独立类型；C# 5 语法。录制可用 `Form.ProcessCmdKey`：修饰键单独按忽略，Esc 取消，无修饰键提示，支持字母/数字/F1–F24/空格等。注意 UI 冒烟目前用 `CB_SETCURSEL 1` 选预设 2 保存，不能破坏；录制交互的自动化可能较难（需真实键盘状态），可只做单测 + 人工。
-2. 可选：UI 冒烟补删除确认（否/是）；开机启动开关自动化（HKCU Run `ShouJiNote`，不要留启动项）；多显示器/DPI；导出保存路径。
-3. 用户反馈后再加功能（删除、提醒重复/稍后、回收站/备份导入界面、导出范围选项等）。
+- `src\ShouJi.Core\HotkeySpec.cs`：**纯解析/格式化**，不依赖 WinForms，可单测。
+  - `HotkeySpecs.Parse("ctrl+shift+p")` → 规范 `Name="Ctrl+Shift+P"`、`DisplayName="Ctrl + Shift + P"`、modifiers、VirtualKey。
+  - 规则：**至少一个 Ctrl/Alt/Shift/Win 修饰键 + 一个普通键**；规范顺序 Ctrl→Alt→Shift→Win；支持字母 A-Z、数字 0-9、F1–F24、Space（显示「空格」）、Tab/Enter/Backspace/Insert/Delete/Home/End/PageUp/PageDown/方向键。不接受无修饰键、无普通键、两个普通键、未知键。`Create(bool ctrl,bool alt,bool shift,bool win,uint vk)` 给录制的按键用。
+- `src\ShouJi.App\HotkeyManager.cs`：`HotkeyOptions.Resolve(name)` = 先 `Find` 4 个预设，再 `HotkeySpecs.Parse` 自定义；`TryFromKeys(Keys keyData, out error)` 把 WinForms 录制数据转成 `HotkeyOption`（中文错误提示；Win 键 WinForms 录制拿不到，只在解析层支持手写）。
+- `src\ShouJi.App\ShouJiApplicationContext.cs`：原 3 处 `HotkeyOptions.Find(_settings.HotkeyPreset)`（`CurrentHotkeyDisplay`、构造启动注册、`TryUpdateSettings` fallbackOld）全改成 `Resolve`。设置值仍是 `AppSettings.HotkeyPreset`（自定义时存 `Ctrl+P` 这样的规范串）。注册失败时复用原有回滚逻辑：恢复旧热键/旧开机启动/旧设置值并返回 false。
+- `src\ShouJi.App\SettingsForm.cs`：
+  - 窗口 492×460（原 492×408）；保留原 4 预设 `ComboBox`（索引顺序没变！）。
+  - 新增只读 `TextBox`（Name=`CustomHotkeyBox`，默认「未使用（用上面的预设）」）+ 按钮「录制快捷键」（Name=`RecordHotkeyButton`）+ 说明标签。
+  - 录制：点按钮 → `ProcessCmdKey` 捕获（修饰键单独按忽略；Esc 取消；无修饰键/不支持的键在红字 errorLabel 提示）→ 成功显示 `Ctrl + P`，ComboBox `SelectedIndex=-1`，记 `_customHotkey`；再点保存 → `_app.TryUpdateSettings`。选回预设 ComboBox 会清除 `_customHotkey`。重新打开设置时 `LoadValues` 用 `Resolve`，当前自定义组合显示在框里。
+  - 旧保存逻辑：`_hotkeyCombo.SelectedIndex<0` 现在合法（自定义）。
+- 核心测试新增 5 项（`tests\ShouJi.Tests\HotkeySpecTests.cs`）：ParseCtrlP / ParseAcceptsCaseAndOrder / ParseSpaceKeepsDisplay / ParseRejectsInvalidCombinations / CreateFromRecordedKeys。
+- UI 冒烟新增（真实 `keybd_event`，把设置窗 `SetForegroundWindow` 后断言 `GetForegroundWindow()` 才发键）：
+  - 步骤「custom hotkey recording saves Ctrl+P and registers it」：点「录制快捷键」→ 真按 Ctrl+P → 文本框出现 `Ctrl + P`（截图 `09b-settings-custom-hotkey.png`）→ 保存 → `settings.json` 含 `Ctrl+P`，日志有「已录制自定义快捷键：Ctrl + P」「设置已更新：快捷键=Ctrl + P」。
+  - 步骤「custom Ctrl+P hotkey opens quick capture from the main window」：把主窗置前、真按 Ctrl+P → `随手记 · 记一笔` 出现 → 点 × 关闭。**这验证了物理（合成按键）全局热键激活**。
+  - 重启后日志出现「全局快捷键已注册：Ctrl + P」（自定义保存在重启后仍生效）。
+
+## 本轮踩坑并已修：并发读取把瞬时 IO 当损坏
+
+- 现象：加了真实 Ctrl+P 步骤后 UI 冒烟在「restore persisted」超时；数据目录出现 `notes.json.corrupt-20261217-015900`，其内容其实是**合法**的 `isArchived:false` 那一版；`notes.json` 被改回旧的 `isArchived:true`，日志出现「检测到外部更新」。
+- 根因：UI 冒烟的 `LoadNote()` 在 WaitUntil 里每 40ms `new NoteStore(path)` 轮询，恰好撞上 App 的 `File.Replace` 瞬间：`File.ReadAllText` 抛 IOException（瞬时被占用/短暂消失）→ 旧 `LoadInitial` 把任何读失败都当「损坏」→ 隔离主文件、用 `.bak`（上一版 archived）恢复并覆盖主文件 → App 的 500ms 定时器看到外部变化又重载回 archived。
+- 修法（`NoteStore.LoadInitial`）：`IOException`/`UnauthorizedAccessException` 先重试 4 次×30ms 再判断损坏；主文件暂时不存在且 `.bak` 存在时也稍等再确认（避免「丢失」瞬间误判）；quarantine 前用 `File.Exists(FilePath)` 重新判断。格式/内容错误仍走原来的备份恢复路径（TestBackupRecovery / MissingMain 仍通过）。
+- 新增核心测试 `ReloadTests.TransientLockDoesNotTriggerBackupRecovery`：独占锁 80ms 期间 `new NoteStore` 应重试成功，不置 LoadedFromBackup、不生成 corrupt 文件。核心总数 29。
+- 注意：这个问题以前就潜伏着（旧冒烟也每 40ms 轮询）；本轮 AI 通道让外部读更常见，所以必须修。CLI 也受益。
+
+## 接下来可以做什么（按价值/风险排序）
+
+1. UI 冒烟补删除确认（点「删除」→ 等标题「删除记录」MessageBox → 点「否」→ 记录还在；「是」可放到最后或新建第二条）。
+2. 开机启动开关自动化（设置 BM_CLICK CheckBox → 保存 → 检查/清理 `HKCU\...\Run\ShouJiNote`，不要留下启动项）。
+3. 多显示器/不同 DPI 冒烟；默认便签落点是否压主窗边缘。
+4. 用户反馈后再加：提醒重复/稍后、回收站/撤销删除、备份导入界面、导出范围选项（全部 vs 当前结果）。
+5. 可选：`shouji-cli` 仅支持 Ctrl/Alt/Shift 录制（Win 只解析不录制，因 Windows 壳层先接管 Win 组合）；如要支持 Win 录制需低级键盘钩子，成本和风险高，暂不做。`edit` 相同正文也会更新 `updatedAtUtc`。
 
 ## 关键不变量（改坏了会回到旧坑）
 
-- C# 用系统 .NET Framework 4.8 的旧 csc（C# 5：不能用字符串插值、`?.`、元组、`nameof`）；编译必须保留 `/codepage:65001`。PowerShell 脚本保持 **纯 ASCII**（5.1 会误读无 BOM UTF-8 中文）——新增的 `test-cli.ps1`、`benchmark-ai-channel.ps1` 也用代码点拼中文/全 ASCII，别引入非 ASCII 字符。
+- C# 用系统 .NET Framework 4.8 的旧 csc（C# 5：不能用字符串插值、`?.`、元组、`nameof`）；编译必须保留 `/codepage:65001`。PowerShell 脚本保持 **纯 ASCII**（5.1 会误读无 BOM UTF-8 中文）——`test-cli.ps1`、`benchmark-ai-channel.ps1` 也是全 ASCII（中文用码点拼），别引入非 ASCII 字符。
 - 公开数据目录为 `%LOCALAPPDATA%\ShouJi`；测试实例一律用 `--data-dir` 到 `artifacts\`，不要动真实用户数据。
 - `NoteStore` 内存中正文统一 LF。显示到多行 TextBox 前用 `TextBoxUi.ToDisplayText`（转 CRLF），否则换行消失；保存回 Core 前 `NoteStore.NormalizeText` 会统一为 LF。滚动条由 `TextBoxUi.RefreshScrollBar` 按内容按需显示。
 - 自绘控件（`PillButton` 等）在 `OnPaint` 开头必须清背景（`g.Clear(parentBackColor)`），否则 150% 下出现其他控件文字/黑块的残影。
 - **不要**在 `FormClosing` 里 `e.Cancel=true` + `Hide()` 后指望再 `Show()`：实测会卡住不显示。主窗在 `WndProc` 中截 `WM_CLOSE` → `HideMainToTray`；速记窗的 `WM_CLOSE` 走真正关闭，下一次 `ShowCapture` 由 context 重新 new `QuickCaptureForm`（草稿在 `OnFormClosed` 前存好）。
 - `QuickCaptureForm` 的 `Esc` / `×` 才是隐藏并保留同一个草稿框；`WM_CLOSE` 会重建实例、从 `draft.txt` 恢复。别把两种关闭混了。
-- UI 冒烟的跨进程读 EDIT 必须 `SendMessage(WM_GETTEXT)`（`GetWindowText` 对别的进程 EDIT 返回空串）；改文本用 `EM_SETSEL`+`EM_REPLACESEL` 才会触发 WinForms `TextChanged`（`WM_SETTEXT` 不触发）。这是测试代码约束，不是产品代码。
-- AI 通道：写命令没有 `--confirm` 绝不能落盘；不要在文档里承诺删除/提醒/便签；不要用真实数据目录做测试。`test-cli.ps1` 跑在 `artifacts\cli-test-*`，`benchmark` 跑在 `artifacts\benchmark-ai-channel-*`。
-- 细节踩坑已归档到 `procedures\`（文件名即索引）；下一步读 `procedures\INDEX.md` 即可。不要把卡内容复制进指令文件。
+- UI 冒烟的跨进程读 EDIT 必须 `SendMessage(WM_GETTEXT)`（`GetWindowText` 对别的进程 EDIT 返回空串）；改文本用 `EM_SETSEL`+`EM_REPLACESEL` 才会触发 WinForms `TextChanged`（`WM_SETTEXT` 不触发）。
+- UI 冒烟里**不要打乱 4 个预设 ComboBox 的索引顺序**（冒烟 `CB_SETCURSEL 1` → 期待 `Ctrl+Shift+Space`）；自定义录制步骤依赖 `keybd_event` 真按键 + `GetForegroundWindow()==settings2` 断言，改动焦点/窗口可能让这个测试变 flaky。重启后不再用 Ctrl+P 的物理按键，只用 `PostMessage(WM_HOTKEY)`。
+- AI 通道：写命令没有 `--confirm` 绝不能落盘；不要在文档里承诺删除/提醒/便签；不要用真实数据目录做测试。`test-cli.ps1` 在 `artifacts\cli-test-*`，`benchmark` 在 `artifacts\benchmark-ai-channel-*`。
+- `NoteStore.LoadInitial` 的重试不要删：并发 `new NoteStore` 撞上 `File.Replace` 的瞬时 IOException 绝不能触发 `.bak` 恢复（否则旧备份覆盖新数据，冒烟曾因此失败）。
+- 细节踩坑归档在 `procedures\`（文件名即索引）；`D:\dsh\im\procedures\_inbox.md` 也有少量。
 
 ## 网络 / 推送
 
-- 2026-12-17 01:43 `git fetch` 到 `https://github.com/madoka008/shouji.git` 报 `Recv failure: Connection was reset`。若网络仍不通，commit 留在本地并在回复里说明未推送（不要强行改 remote）。`gh` 之前查过 issue #1 是 v1.0 spec（OPEN, ready-for-agent）。
-- 参考 `procedures\` 与 `D:\dsh\im\procedures\_inbox.md` 的 GitHub 加速/沙箱经验（需要时再读）。
+- 2026-12-17 01:48 `git push` 成功，`origin/master` 已含 AI 通道 commit `8e648b3`。之前一次 `git fetch` 曾 `Recv failure: Connection was reset`，重试/再 push 即好，不是持续故障。自定义快捷键与并发修复在下一个 commit（见 `git log`）。
+- `gh issue list -R madoka008/shouji --state all` 之前只有 #1（v1.0 spec, OPEN, ready-for-agent）。未开新 issue、未发评论；若要更新 issue 记得先看 `docs\agents\issue-tracker.md`。
 
 ## 本次实现地图（方便定位）
 
-- `NoteStore`：JSON schema v1；`Add/Update/Delete/SetPinned/SetStickyPosition/SetArchived/SetReminder/MarkReminderNotified/GetDueReminders/Query/Count/Get`；原子保存 + `.bak` 恢复 + `.corrupt-` 隔离；**新增 `ReloadIfChanged` 与写前重载**。
+- `NoteStore`：JSON schema v1；`Add/Update/Delete/SetPinned/SetStickyPosition/SetArchived/SetReminder/MarkReminderNotified/GetDueReminders/Query/Count/Get`；原子保存 + `.bak` 恢复 + `.corrupt-` 隔离；`ReloadIfChanged` + 写前重载 + `LoadInitial` 瞬时 IO 重试。
+- `HotkeySpec.cs`（Core）：`HotkeySpec`、`HotkeySpecs.Parse/Create/IsSupportedKey/KeyDisplayName`。
 - `MarkdownExporter.Build`：按 CreatedAtUtc 升序；标题 + 元信息 + 正文。`SaveToFile` 用无 BOM UTF-8。
-- `ShouJiApplicationContext`：单实例事件线程、热键、托盘、提醒 timer、**外部重载 timer**、Toast 管理、设置变更事务（自动启动/热键失败时回滚）、速记窗重建。
+- `ShouJiApplicationContext`：单实例事件线程、热键、托盘、提醒 timer、外部重载 timer、Toast 管理、设置变更事务（自动启动/热键失败时回滚）、速记窗重建。
 - `MainForm`：自绘标题栏、搜索、chips、OwnerDraw 列表、详情预览、操作按钮、导出 SaveFileDialog、快捷键处理。
 - `QuickCaptureForm`：草稿（250ms debounce + 隐藏/关闭时强制存）、Enter 保存、Shift+Enter 换行、Esc/× 隐藏。
 - `StickyManager` / `StickyNoteForm`：按 `IsPinned && !IsArchived` 同步窗户；记住位置（拖完 `WM_EXITSIZEMOVE` 存 Left/Top）；NOACTIVATE 不抢焦点。
 - `ReminderDialog`、`NoteEditorDialog`、`SettingsForm`、`ToastForm`：模态弹窗与右下角非激活 toast。
-- `HotkeyManager.cs`：`HotkeyOption`（Name/DisplayName/Modifiers/VirtualKey）、`HotkeyOptions.All` 4 个预设 + `Find`/`Default`；`HotkeyManager.TryRegister/Unregister`。**自定义解析未做**。
-- `tests\ShouJi.Tests`：23 个无框架单测（含 ReloadTests 8）；`tests\ShouJi.UiSmoke`：完整 UI 冒烟（截图 + 断言）；`scripts\test-cli.ps1`：43 项 CLI 检查。
+- `HotkeyManager.cs`：`HotkeyOption`、`HotkeyOptions.All` 4 预设 + `Find`/`Resolve`/`TryFromKeys`/`Default`；`HotkeyManager.TryRegister/Unregister`。
+- `tests\ShouJi.Tests`：29 个无框架单测（0-14 原有 15 + ReloadTests 9 + HotkeySpecTests 5）。注：ReloadTests 文件内是 8 个最初重载测试 + TransientLock 共 9。`tests\ShouJi.UiSmoke`：完整 UI 冒烟。`scripts\test-cli.ps1`：43 项 CLI 检查。
 
 ## 本次最后一轮结果
 
-- 23/23 core pass；43/43 CLI pass；UI_SMOKE_PASS；无遗留 ShouJi 进程。
-- 未提交改动在 commit 中说明（`git log`）。
-- 注意：`artifacts\` 与其校验数据已被 `.gitignore` 排除，历史失败截图不提交；`docs\screenshots` 是最近成功轮次的手工归档。
+- 29/29 core pass；43/43 CLI pass；UI_SMOKE_PASS（数据目录 `artifacts\ui-smoke\ui-data-20261217-020337`，截图已归档到 `docs\screenshots`）；无遗留 ShouJi 进程。
+- `artifacts\` 与校验数据已被 `.gitignore` 排除，历史失败截图不提交。

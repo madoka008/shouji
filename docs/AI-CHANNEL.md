@@ -104,6 +104,6 @@ dist\shouji-cli.exe restore 3f9a12bc --confirm # 取消归档
 ## 测试与测速
 
 - `scripts\test-cli.ps1`：43 项 CLI 端到端检查（隔离数据目录）：预览不写盘、confirm 写入、stdin 多行、search/view/limit、get、edit、archive/restore、用法错误退出码。
-- `tests\ShouJi.Tests\ReloadTests.cs`：8 项外部重载/写前重载/损坏保护核心测试。
+- `tests\ShouJi.Tests\ReloadTests.cs`：9 项外部重载/写前重载/损坏保护/瞬时 IO 重试核心测试。
 - `scripts\benchmark-ai-channel.ps1`：200 条合成笔记的上下文体积与耗时测量，结果见 [BENCHMARK.md](BENCHMARK.md)。
 - UI 冒烟新增：App 打开时用 `shouji-cli.exe add --confirm` 写入，主窗 5 秒内出现「全部 2」并写日志；清理后回到「全部 1」。截图 `artifacts\ui-smoke\ui-shots\11b-main-external-reload.png`。

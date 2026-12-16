@@ -87,6 +87,12 @@ namespace ShouJi.UiSmoke
         [DllImport("user32.dll")]
         private static extern bool SetForegroundWindow(IntPtr hWnd);
 
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+
         private const uint WM_SETTEXT = 0x000C;
         private const uint EM_SETSEL = 0x00B1;
         private const uint EM_REPLACESEL = 0x00C2;
@@ -98,6 +104,7 @@ namespace ShouJi.UiSmoke
         private const int HOTKEY_ID = 0x5101;
         private const int GWL_EXSTYLE = -20;
         private const int WS_EX_TOPMOST = 0x00000008;
+        private const uint KEYEVENTF_KEYUP = 0x0002;
         private const uint SWP_NOSIZE = 0x0001;
         private const uint SWP_NOMOVE = 0x0002;
         private const uint SWP_NOACTIVATE = 0x0010;
@@ -259,6 +266,43 @@ namespace ShouJi.UiSmoke
                     4000, "hotkey setting applied");
                 Thread.Sleep(250);
 
+                Step("custom hotkey recording saves Ctrl+P and registers it");
+                ClickButton(_main, "设置");
+                IntPtr settings2 = WaitForTopWindow("随手记 · 设置", true, 4000);
+                IntPtr recordButton = FindChild(settings2, delegate(WindowInfo w)
+                {
+                    return w.Visible && w.Title == "录制快捷键"
+                           && w.ClassName.IndexOf("BUTTON", StringComparison.OrdinalIgnoreCase) >= 0;
+                }, true);
+                Assert(recordButton != IntPtr.Zero, "record hotkey button missing");
+                PostMessage(recordButton, BM_CLICK, IntPtr.Zero, IntPtr.Zero);
+                Thread.Sleep(200);
+                SetForegroundWindow(settings2);
+                Thread.Sleep(250);
+                Assert(GetForegroundWindow() == settings2, "settings window did not become foreground for key recording");
+                SendCtrlP();
+                WaitUntil(delegate { return HasChildWithText(settings2, "Ctrl + P"); }, 3000, "recorded Ctrl + P shown");
+                Screenshot(settings2, Shot("09b-settings-custom-hotkey.png"));
+                ClickButton(settings2, "保存设置");
+                WaitUntil(delegate { return !IsWindowVisible(settings2); }, 4000, "settings closes after custom hotkey save");
+                WaitUntil(delegate { return SafeRead(settingsPath).IndexOf("Ctrl+P", StringComparison.Ordinal) >= 0; },
+                    4000, "custom hotkey setting persisted");
+                WaitUntil(delegate { return SafeRead(_logPath).IndexOf("设置已更新：快捷键=Ctrl + P", StringComparison.Ordinal) >= 0; },
+                    4000, "custom hotkey registered in log");
+                WaitUntil(delegate { return SafeRead(_logPath).IndexOf("已录制自定义快捷键", StringComparison.Ordinal) >= 0; },
+                    4000, "record custom hotkey log");
+                Thread.Sleep(200);
+
+                Step("custom Ctrl+P hotkey opens quick capture from the main window");
+                SetForegroundWindow(_main);
+                Thread.Sleep(250);
+                Assert(GetForegroundWindow() == _main, "main window did not become foreground for hotkey press");
+                SendCtrlP();
+                IntPtr hotkeyCapture = WaitForTopWindow("随手记 · 记一笔", true, 4000);
+                ClickCloseButton(hotkeyCapture);
+                WaitUntil(delegate { return !IsWindowVisible(hotkeyCapture); }, 4000, "capture closes after global hotkey press");
+                Thread.Sleep(150);
+
                 Step("archive removes the sticky and can be viewed and restored");
                 ClickButton(_main, "归档");
                 WaitUntil(delegate { Note n = LoadNote(noteId); return n.IsArchived && !n.IsPinned; }, 4000, "archive persisted");
@@ -359,6 +403,8 @@ namespace ShouJi.UiSmoke
                 _messageWindow = WaitForTopWindow("ShouJiMessageWindow", false, 5000);
                 IntPtr toast = WaitForTopWindow("随手记通知", true, 6000);
                 Screenshot(toast, Shot("13-reminder-toast.png"));
+                WaitUntil(delegate { return SafeRead(_logPath).IndexOf("全局快捷键已注册：Ctrl + P", StringComparison.Ordinal) >= 0; },
+                    5000, "custom hotkey survives restart");
                 WaitUntil(delegate { return LoadNote(noteId).ReminderNotified; }, 5000, "due reminder marked notified");
                 PostMessage(_messageWindow, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
                 WaitUntil(delegate { return _app.WaitForExit(200); }, 5000, "app exits after reminder check");
@@ -664,6 +710,22 @@ namespace ShouJi.UiSmoke
             if (button == IntPtr.Zero)
                 throw new Exception("close button not found in " + GetText(window));
             PostMessage(button, BM_CLICK, IntPtr.Zero, IntPtr.Zero);
+        }
+
+        private static void SendCtrlP()
+        {
+            // keybd_event feeds the real keyboard state that WinForms reads through
+            // Control.ModifierKeys, so the recording UI sees a genuine Ctrl+P.
+            const byte VK_LCONTROL = 0xA2;
+            const byte VK_P = 0x50;
+            keybd_event(VK_LCONTROL, 0, 0, UIntPtr.Zero);
+            Thread.Sleep(40);
+            keybd_event(VK_P, 0, 0, UIntPtr.Zero);
+            Thread.Sleep(40);
+            keybd_event(VK_P, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+            Thread.Sleep(30);
+            keybd_event(VK_LCONTROL, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+            Thread.Sleep(150);
         }
 
         private static void Screenshot(IntPtr hWnd, string path)

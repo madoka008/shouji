@@ -43,6 +43,12 @@ namespace ShouJi.Tests
                 Run("CorruptExternalFileKeepsMemory", ReloadTests.CorruptExternalFileKeepsMemory);
                 Run("FailedMutateAfterReloadStillNotifies", ReloadTests.FailedMutateAfterReloadStillNotifies);
                 Run("ReloadIgnoresMissingFile", ReloadTests.ReloadIgnoresMissingFile);
+                Run("HotkeyParseCtrlP", HotkeySpecTests.ParseCtrlP);
+                Run("HotkeyParseAcceptsCaseAndOrder", HotkeySpecTests.ParseAcceptsCaseAndOrder);
+                Run("HotkeyParseSpaceKeepsDisplay", HotkeySpecTests.ParseSpaceKeepsDisplay);
+                Run("HotkeyParseRejectsInvalidCombinations", HotkeySpecTests.ParseRejectsInvalidCombinations);
+                Run("HotkeyCreateFromRecordedKeys", HotkeySpecTests.CreateFromRecordedKeys);
+                Run("TransientLockDoesNotTriggerBackupRecovery", ReloadTests.TransientLockDoesNotTriggerBackupRecovery);
             }
             finally
             {

@@ -198,5 +198,35 @@ namespace ShouJi.Tests
             }
             finally { Cleanup(path); }
         }
+
+        public static void TransientLockDoesNotTriggerBackupRecovery()
+        {
+            string path = NewPath("transient-lock");
+            try
+            {
+                NoteStore seed = new NoteStore(path);
+                Note n = seed.Add("v1");
+                seed.Update(n.Id, "v2"); // also creates notes.json.bak
+                AssertTrue(File.Exists(path + ".bak"), "backup exists before the test");
+                int corruptBefore = Directory.GetFiles(Path.GetDirectoryName(path), "notes.json.corrupt-*").Length;
+
+                // Simulate another process holding the file during File.Replace.
+                FileStream exclusive = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                Thread closer = new Thread(delegate()
+                {
+                    Thread.Sleep(80);
+                    try { exclusive.Dispose(); } catch { }
+                });
+                closer.IsBackground = true;
+                closer.Start();
+
+                NoteStore loaded = new NoteStore(path);
+                AssertTrue(!loaded.LoadedFromBackup, "transient lock must not trigger backup recovery");
+                AssertEqual("v2", loaded.Get(n.Id).Text, "current content is read after the lock is released");
+                AssertEqual(corruptBefore, Directory.GetFiles(Path.GetDirectoryName(path), "notes.json.corrupt-*").Length,
+                    "no quarantine file created for a transient lock");
+            }
+            finally { Cleanup(path); }
+        }
     }
 }

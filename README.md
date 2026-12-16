@@ -34,7 +34,7 @@
 - **删除**：操作前有二次确认（默认按钮是「否」）；不可恢复，平时建议用归档。
 - **导出 Markdown**：导出当前视图 / 当前搜索结果；按创建时间从旧到新排列，包含导出时间、范围、置顶/提醒/归档/更新时间标记。默认存到「文档」目录。
 - **AI 通道**：`dist\shouji-cli.exe` 让同一个会话里的 AI 直接查、看、新建、改正文、归档/恢复同一份 `notes.json`；所有写入先预览，用户确认后加 `--confirm` 才落盘；App 开着时 500ms 内自动刷新。命令与协议见 [docs/AI-CHANNEL.md](docs/AI-CHANNEL.md)。
-- **设置**：四个快捷键预设、开机自动启动开关、打开数据文件夹。
+- **设置**：四个快捷键预设，也可点「录制快捷键」按下自定义组合（如 `Ctrl + P`；至少含 Ctrl / Alt / Shift 之一）；开机自动启动开关、打开数据文件夹。
 - **数据安全**：记录只存本地；保存先写临时文件再替换，上一版留在 `notes.json.bak`；主文件损坏时自动从备份恢复并把损坏文件另存为 `notes.json.corrupt-...`。
 
 ## 按键速查
@@ -51,8 +51,8 @@
 | 主窗口列表 | `Enter` / 双击 | 编辑选中的记录 |
 | 编辑弹窗 | `Ctrl + S` / `Esc` | 保存 / 取消（有修改会确认放弃） |
 
-快捷键预设：`Ctrl+Alt+N`、`Ctrl+Shift+Space`、`Ctrl+Alt+Space`、`Alt+Shift+N`。  
-如果默认快捷键被别的程序占用，注册失败会在主窗口底部给出提示，可进设置换一个。程序日志在数据目录的 `app.log`。
+快捷键预设：`Ctrl+Alt+N`、`Ctrl+Shift+Space`、`Ctrl+Alt+Space`、`Alt+Shift+N`。也可以在设置里点「录制快捷键」，按一个自定义组合（例如 `Ctrl + P`）；须含 Ctrl / Alt / Shift 之一 + 一个普通键（字母、数字、F1–F24、空格等），Esc 取消录制。  
+如果默认快捷键被别的程序占用，注册失败会在主窗口底部给出提示，可进设置换一个（保存失败会回滚，不会丢原来的快捷键）。程序日志在数据目录的 `app.log`。
 
 ## 数据放在哪里
 
@@ -97,7 +97,7 @@ cd D:\项目\111
 # 1. 构建 dist\ 下的 5 个发布文件（含 shouji-cli.exe）
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build.ps1
 
-# 2. 23 个核心库测试（存储、搜索、排序、提醒、备份恢复、导出、设置、外部重载）+ 43 项 CLI 端到端检查
+# 2. 29 个核心库测试（存储、搜索、排序、提醒、备份恢复、导出、设置、外部重载、快捷键解析）+ 43 项 CLI 端到端检查
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test.ps1
 
 # 3. 端到端 UI 冒烟（会先结束正在运行的随手记！）
@@ -113,7 +113,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ui-smoke.ps1
 | `src\ShouJi.Core\` | 纯存储/模型层：笔记、JSON 持久化、备份恢复、搜索、Markdown 导出、设置 |
 | `src\ShouJi.App\` | WinForms 界面与 Windows 集成：主窗、速记窗、编辑/提醒/设置弹窗、桌面便签、托盘、全局热键 |
 | `src\ShouJi.Cli\` | AI 通道命令行：查、看、新建、改正文、归档/恢复（写前必须预览，`--confirm` 才落盘） |
-| `tests\ShouJi.Tests\` | 无依赖的 C# 测试运行器（23 项，含外部重载一致性） |
+| `tests\ShouJi.Tests\` | 无依赖的 C# 测试运行器（29 项，含外部重载一致性、快捷键解析） |
 | `tests\ShouJi.UiSmoke\` | 端到端 UI 冒烟（模拟 Win32 消息 + 实际屏幕截图） |
 | `scripts\` | 构建、测试、UI 冒烟、CLI 测试、AI 通道测速、安装卸载、截图工具 |
 | `docs\` | 产品说明、验收记录、决策、交接状态、AI 通道指南、测速记录、截图 |
