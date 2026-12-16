@@ -1,0 +1,9 @@
+# 构建与测试临时物
+artifacts/
+*.tmp
+*.user
+.vs/
+
+# 运行时数据不应提交
+*.log
+*.bak

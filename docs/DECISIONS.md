@@ -1,0 +1,49 @@
+# 随手记 · 关键决策
+
+日期：2026-12-16。AD 表示架构决策，尽量写清「为什么」和「被放弃的方案」。
+
+## AD-01：.NET Framework 4.8 + WinForms + 少量 Win32
+
+本机只有 .NET Framework 4.8 的 `csc.exe`，没有 dotnet SDK/Node SDK；装 Electron 或 .NET 8 SDK 都要额外下载。用系统自带运行时直接编译，产物小、启动快、无需安装框架。代价是 C# 5 语法与手写绘制，但可控。
+
+## AD-02：数据文件存 JSON，记录正文统一存 LF
+
+数据是可读的 UTF-8 JSON；不引 SQLite/第三方序列化库（`JavaScriptSerializer` 来自随 .NET 发布的 `System.Web.Extensions.dll`，发布时随 exe 同目录复制）。日期一律存 UTC ISO-8601 字符串。正文内部存 `\n`，只在显示进 Win32 多行 TextBox 时通过 `TextBoxUi.ToDisplayText` 转 `\r\n`。
+
+## AD-03：保存 = 临时文件 + `File.Replace(..., .bak)`
+
+先写 `notes.json.tmp` 并 flush，再替换主文件；替换前的版本留在 `notes.json.bak`。若主文件读不了且有 `.bak`：把损坏主文件改名成 `notes.json.corrupt-时间`，再从 backup 恢复、重建主文件。若没有可用备份，抛 `NoteStoreException` 不动原文件。所有修改在内存里回滚快照，写盘失败不污染内存。
+
+## AD-04：数据目录与单实例
+
+默认 `%LOCALAPPDATA%\ShouJi`；`--data-dir` 可覆盖；`SHOUJI_DATA_DIR` 环境变量也可。每个 data-dir 的 SHA1 前 16 位作为 mutex / 命名事件后缀，所以不同数据目录可以并行跑测试实例，同一目录只有一个实例。第二实例普通启动 → 发 ShowMain 事件；`--capture` → ShowCapture 事件；`--background` → 不弹窗（自启动用）。
+
+## AD-05：Win32 全局热键由隐藏 NativeWindow 接收
+
+`RegisterHotKey` 的 `WM_HOTKEY` 到 `MessageWindow`（caption `ShouJiMessageWindow`），再调用 UI 线程的 `ShowCapture`。跨进程唤醒用事件（Named Event）+ 后台监听线程 + `PostMessage` 回 UI 线程。默认 `Ctrl+Alt+N`；设置里有 4 个预设。注册失败不会阻止应用运行，会在 footer 与日志给出线索。
+
+## AD-06：主窗口关闭行为与速记窗关闭行为不同
+
+- 主窗口：在 `WndProc` 里先于 WinForms 的 `FormClosing` 截住 `WM_CLOSE`，直接 `HideMainToTray()`，窗口不进入关闭状态，后续 `Show()` 稳定。
+- 速记窗：`Esc` / 右上 `×` 调 `HideCapture()`，草稿保留；`Alt+F4` / `WM_CLOSE` 允许真正关闭，`OnFormClosed` 前保存草稿，下一次 `ShowCapture` 发现 `CaptureWindow` 已释放则新建实例并自动载入草稿。
+- 这是实测踩坑后的选择：在 `FormClosing` 里 `e.Cancel = true; Hide()` 之后再次 `Show()` 会卡住不显示（见 `procedures/` 卡）。不要「优化」回那个写法。
+
+## AD-07：视觉与自绘
+
+无系统边框窗口；DWM 11 圆角；背景 `#F7F4EE`，表面白，强调色 `#D9663D`；字体 Microsoft YaHei UI（按点大小随 150% DPI 缩放）。按钮用自绘 `PillButton`，选中记录用 ListBox OwnerDraw，空状态用 `EmptyStateControl`。`AllPaintingInWmPaint` 的自绘控件必须自己清背景，否则高 DPI 下出现别的控件文字/黑块残影。
+
+## AD-08：导出 Markdown 的语义
+
+导出当前视图和当前搜索结果（所见即所得），而不是强制全部记录。按记录创建时间升序（旧→新）；每条给出创建时间标题、可选的置顶/归档/提醒/更新于提示，然后原样输出正文（不转义用户 Markdown）。生成摘要包含导出时间、条数、范围（含搜索词）。
+
+## AD-09：提醒语义
+
+一次提醒；存 UTC 的 `remindAtUtc` 与 `reminderNotified`；归档记录不提醒；每 10 秒检查一次；启动后立刻检查一次（所以关闭期间到期的会在重开后补弹）。通知用自绘 `ToastForm`（TopMost + 无激活 + 20 秒自动关），点击打开对应记录。显示后立即标记 notified（即使通知窗口被别的窗口盖住也不会无限重复）。
+
+## AD-10：测试方式
+
+无 SDK 环境下不引测试框架：`tests\ShouJi.Tests` 自己输出 PASS/FAIL 和退出码。UI 冒烟由于 `cua.getApp` 在本环境超时，改用独立 C# 控制台 + Win32：`EnumWindows` 找窗口、`SendMessage/PostMessage` 做 `EM_REPLACESEL`/`BM_CLICK`/`WM_HOTKEY`/`WM_CLOSE`、`CopyFromScreen`（先 `SetProcessDPIAware`）真实截图，并通过 `NoteStore` 核对数据。跨进程读取 EDIT 控件不得用 `GetWindowText`（返回空），要 `SendMessage(WM_GETTEXT)`。
+
+## AD-11：构建脚本与编码
+
+Windows PowerShell 5.1 会把无 BOM 的 UTF-8 `.ps1` 当 ANSI，中文脚本会 ParserError。所有 `.ps1` 保持纯 ASCII，中文只出现在 C#（csc 统一 `/codepage:65001`）与 Markdown 文档。`dist` 必须带 `ShouJi.exe.config`（PerMonitorV2 DPI 配置）及 `System.Web.Extensions.dll`（Core 的 JSON 序列化依赖），否则会出现缩放异常或运行时找不到程序集。
