@@ -8,3 +8,17 @@
 - 每次代码改动后按顺序跑：`scripts\build.ps1` → `scripts\test.ps1` → `scripts\ui-smoke.ps1`，并更新 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) / [docs/STATE.md](docs/STATE.md)。
 - `.ps1` 只能写 ASCII（Windows PowerShell 5.1 会把无 BOM UTF-8 当 ANSI）；C# 由旧 csc 编译，保持 C# 5 语法并用 `/codepage:65001`。
 - 已踩过的坑和对应处理在 `procedures\`（文件名即索引），不要往指令文件里复制卡片全文。
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues in `madoka008/shouji`, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
