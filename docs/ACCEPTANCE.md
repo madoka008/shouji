@@ -1,6 +1,22 @@
-# 随手记 v1.0 + AI 通道 + 自定义快捷键 · 验收记录
+# 随手记 v1.1.0 · 验收记录
 
-最后验证：2026-12-17 02:03（Asia/Tokyo）。机器：Windows 10.0.26300，主屏 2560×1600 @150%，显示工作区足够 1440×960 物理像素的主窗体。
+发布版最终复核：2026-12-17 13:54（Asia/Tokyo）。机器：Windows 10.0.26300，主屏 2560×1600 @150%，显示工作区足够 1440×960 物理像素的主窗体。
+
+## v1.1.0 发布版最终构建复核（2026-12-17 13:54 JST）
+
+- **构建/版本**：`scripts\ui-smoke.ps1` 内置构建最终 `dist\`；`ShouJi.exe` FileVersion/ProductVersion = `1.1.0.0`。`scripts\build.ps1`（13:52）同样成功。最终 `dist\` 5 文件 SHA-256：
+  - `ShouJi.exe`：`59B193F17DE54EBAF75889FCC4A058B1CB56966DC9C82D56E7415AEFD1FC90F7`
+  - `ShouJi.Core.dll`：`81DFF877D0350E8CE623F669E3B340BE2D4071B2A295BB2896454E0CCE495A13`
+  - `shouji-cli.exe`：`174B227B32B5D22C2D465C87597ACF6377A90EA09908076188113E889FBCF94C`
+  - `ShouJi.exe.config`：`15ECA9575213A40688837E0AEB20CBB02F7469248AE185DA93124590AD9D9946`
+  - `System.Web.Extensions.dll`：`5F53B1DCB10DDDF11D0B0CE826334BBDBAB971F12B789ED4AB3947103AA648D2`
+- **核心 + CLI**：`scripts\test.ps1`（13:54:03 启动，使用最终 `dist\`）→ `RESULT passed=29 failed=0`；`CLI_TEST passed=43 failed=0`（隔离目录 `artifacts\cli-test-20261217-135405-21672`）。
+- **UI 冒烟**：`scripts\ui-smoke.ps1` → `UI_SMOKE_PASS`，退出码 0；隔离数据目录 `artifacts\ui-smoke\ui-data-20261217-135310`；15 张截图在 `artifacts\ui-smoke\ui-shots`。`app.log` 核验：`已录制自定义快捷键：Ctrl + P`、`设置已更新：快捷键=Ctrl + P`、`检测到外部更新，已重新载入记录。`（两次）、重启后 `全局快捷键已注册：Ctrl + P`。
+- **安装器修复验证**：`scripts\install.ps1 -TargetDir artifacts\install-test-v1.1 -NoShortcut -NoLaunch` → 5 个文件（补上 `shouji-cli.exe`）复制齐全且 SHA-256 与 `dist\` 一致。
+- **桌面快捷方式（实际安装）**：`scripts\install.ps1 -NoLaunch` → `%LOCALAPPDATA%\Programs\ShouJi`（5 个文件 + `.shouji-install`，`ShouJi.exe` 1.1.0.0）；创建并校验 `%USERPROFILE%\Desktop\随手记.lnk` 与开始菜单 `%APPDATA%\Microsoft\Windows\Start Menu\Programs\随手记.lnk`：`TargetPath`=`%LOCALAPPDATA%\Programs\ShouJi\ShouJi.exe`、`WorkingDirectory`=安装目录、`IconLocation`=`%LOCALAPPDATA%\Programs\ShouJi\ShouJi.exe,0`、`Description`=`ShouJi - a local quick-note inbox`。安装时无 ShouJi 进程；未启动安装版（不触碰真实数据目录）。
+- **GitHub Release**：tag `v1.1.0` 已发布，正文 `docs\RELEASE_v1.1.0.md`，资产 `ShouJi-v1.1.0.zip`（561,602 bytes，SHA-256 `99D70780A902C2BE03AA7EB264B17174B9F8B00F9199BB1E8121797A8B7C4C7F`）。发布前远端 `master` 为 `62ceffb`（功能代码已上传但版本号仍 1.0.0.0，无 CHANGELOG / 更新说明 / Release / tag）；本次发布补齐版本号、文档、安装器修复与二进制。
+
+以下为功能开发阶段的完整验收记录（2026-12-17 02:03，同一源码）：
 
 ## 自动验证（2026-12-17 02:03 同一构建）
 
@@ -68,7 +84,7 @@
 16. 向隐藏消息窗口投 `WM_CLOSE` → 进程正常退出（退出码 0）。
 17. 用核心库把提醒改成过去时间后重启：启动即弹出「随手记通知」toast（截图）；断言重启后日志有「全局快捷键已注册：Ctrl + P」（自定义热键重启后仍生效）；`reminderNotified=true`；再优雅退出。
 
-补充：`install.ps1`/`uninstall.ps1` 上轮已在 `artifacts\install-test` 验证：复制文件、创建桌面和开始菜单「随手记.lnk」、卸载时移除快捷方式和程序目录；默认数据未删。本轮未重跑安装脚本；安装脚本按目录复制 `dist\`，应会带新 `shouji-cli.exe`（未验证）。
+补充：`install.ps1`/`uninstall.ps1` 上轮已在 `artifacts\install-test` 验证：复制文件、创建桌面和开始菜单「随手记.lnk」、卸载时移除快捷方式和程序目录；默认数据未删。当时未重跑安装脚本、未验证 `shouji-cli.exe` 随装；该缺口已在 v1.1.0 发布收尾中补齐验证（见文首）。
 
 ### 本轮中途发现并修复的并发读回归
 

@@ -17,7 +17,7 @@ elseif (-not [System.IO.Path]::IsPathRooted($TargetDir)) {
 $TargetDir = [System.IO.Path]::GetFullPath($TargetDir)
 $appName = -join ([char[]]@(0x968F, 0x624B, 0x8BB0))
 
-$files = @('ShouJi.exe', 'ShouJi.Core.dll', 'ShouJi.exe.config', 'System.Web.Extensions.dll')
+$files = @('ShouJi.exe', 'ShouJi.Core.dll', 'ShouJi.exe.config', 'System.Web.Extensions.dll', 'shouji-cli.exe')
 foreach ($file in $files) {
     $source = Join-Path $dist $file
     if (-not (Test-Path -LiteralPath $source)) {

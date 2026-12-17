@@ -1,24 +1,32 @@
 # 随手记 · 交接状态
 
-更新：2026-12-17 02:05（Asia/Tokyo）／作者：本次会话（lead）
+更新：2026-12-17 13:58（Asia/Tokyo）／作者：本次会话（lead）
 
 ## 当前状态（可直接使用）
 
-v1.0 + **AI 读写通道（shouji-cli.exe）** + **自定义快捷键录制** 已完成、已构建、已通过自动测试。
+**v1.1.0**（AI 读写通道 + 自定义快捷键录制 + 并发读取加固）已完成、已构建（`ShouJi.exe` 文件版本 1.1.0.0）、已通过自动测试，并已发布到 [GitHub Release v1.1.0](https://github.com/madoka008/shouji/releases/tag/v1.1.0)（更新说明 + `ShouJi-v1.1.0.zip`）。
 
-最近验证（同一构建，2026-12-17 02:03）：
+发布版最终验证（同一最终 `dist\`，2026-12-17 13:54 JST）：
 
-- `scripts\build.ps1` → 生成 `dist\` 5 个文件
-- `scripts\test.ps1` → 核心 `RESULT passed=29 failed=0`；CLI 端到端 `CLI_TEST passed=43 failed=0`
-- `scripts\ui-smoke.ps1` → `UI_SMOKE_PASS`；数据目录 `artifacts\ui-smoke\ui-data-20261217-020337`
-- `scripts\benchmark-ai-channel.ps1` → 200 条合成笔记：读路径上下文 -98.8%（84×），编辑预览+确认 -99.1%（113×）；**墙钟耗时没有 100×**（CLI 每条约 85–194ms，含进程启动），详见 [BENCHMARK.md](BENCHMARK.md)
+- `scripts\ui-smoke.ps1` → 内部重建最终 `dist\`（`ShouJi.exe` FileVersion 1.1.0.0）并 `UI_SMOKE_PASS`；数据目录 `artifacts\ui-smoke\ui-data-20261217-135310`；`app.log` 含录制 `Ctrl + P`、外部更新重载、重启后「全局快捷键已注册：Ctrl + P」
+- `scripts\test.ps1`（针对最终 `dist\`，13:54:03 启动）→ 核心 `RESULT passed=29 failed=0`；CLI 端到端 `CLI_TEST passed=43 failed=0`（`artifacts\cli-test-20261217-135405-21672`）
+- `scripts\benchmark-ai-channel.ps1`（02:05 记录，未在发布版重跑）→ 200 条合成笔记：读路径上下文 -98.8%（84×），编辑预览+确认 -99.1%（113×）；**墙钟耗时没有 100×**（CLI 每条约 85–194ms，含进程启动），详见 [BENCHMARK.md](BENCHMARK.md)
 
 产物（dist\）：
 
-- `ShouJi.exe`、`ShouJi.Core.dll`、`ShouJi.exe.config`（PerMonitorV2，不能省）、`System.Web.Extensions.dll`（`JavaScriptSerializer` 依赖）
+- `ShouJi.exe`（1.1.0.0）、`ShouJi.Core.dll`、`ShouJi.exe.config`（PerMonitorV2，不能省）、`System.Web.Extensions.dll`（`JavaScriptSerializer` 依赖）
 - `shouji-cli.exe`（约 12KB，引用 ShouJi.Core.dll；同目录三个依赖要一起分发）
 
-截图：`docs\screenshots\`（由本次成功 UI 冒烟归档，15 张，含新增 `settings-custom-hotkey.png`、`main-external-reload.png`）。
+截图：`docs\screenshots\`（15 张，功能验收时由成功 UI 冒烟归档，含 `settings-custom-hotkey.png`、`main-external-reload.png`）；发布版复跑的 15 张在 `artifacts\ui-smoke\ui-shots\`（被 `.gitignore` 排除）。
+
+## v1.1.0 发布收尾（2026-12-17）
+
+- 远端核对：发布前 `origin/master` 为 `62ceffb`（AI 通道、自定义快捷键、并发修复的功能提交已在远端，但 `AssemblyInfo.cs` 还是 1.0.0.0，README 还是 v1.0，没有 CHANGELOG / 更新说明 / Release / tag）。本次补齐并发布。
+- 版本元数据：`src\ShouJi.App\AssemblyInfo.cs` → AssemblyVersion/FileVersion `1.1.0.0`；同次重建的 `dist\ShouJi.exe`、`dist\ShouJi.Core.dll`、`dist\shouji-cli.exe` 已纳入发布提交。
+- 更新说明：`CHANGELOG.md`（仓库内）与 `docs\RELEASE_v1.1.0.md`（GitHub Release 正文：更新内容、下载升级、验证、已知边界）。
+- 发布资产：`artifacts\release\ShouJi-v1.1.0.zip` → GitHub Release 资产 `ShouJi-v1.1.0.zip`，561,602 bytes，SHA-256 `99D70780A902C2BE03AA7EB264B17174B9F8B00F9199BB1E8121797A8B7C4C7F`；zip 内 5 个运行文件（`ShouJi.exe`、`ShouJi.Core.dll`、`ShouJi.exe.config`、`System.Web.Extensions.dll`、`shouji-cli.exe`）。
+- 安装器修复：`scripts\install.ps1` 的复制清单补上 `shouji-cli.exe`。隔离测试 `-TargetDir artifacts\install-test-v1.1 -NoShortcut -NoLaunch`：5 个文件 SHA-256 与 `dist\` 一致。
+- 已实际执行 `scripts\install.ps1 -NoLaunch`：安装到 `%LOCALAPPDATA%\Programs\ShouJi`（5 个文件 + `.shouji-install`，`ShouJi.exe` 1.1.0.0）；桌面 `%USERPROFILE%\Desktop\随手记.lnk`（本机 `C:\Users\madoka\Desktop\随手记.lnk`）与开始菜单 `%APPDATA%\Microsoft\Windows\Start Menu\Programs\随手记.lnk` 均用 `WScript.Shell` 校验：TargetPath=安装目录 `ShouJi.exe`、WorkingDirectory=安装目录、IconLocation=`ShouJi.exe,0`、Description=`ShouJi - a local quick-note inbox`。**未启动**安装版（不写真实 `%LOCALAPPDATA%\ShouJi` 数据目录）；安装时无 ShouJi 进程。
 
 ## 新会话从这里接
 
@@ -119,7 +127,8 @@ git status
 - `HotkeyManager.cs`：`HotkeyOption`、`HotkeyOptions.All` 4 预设 + `Find`/`Resolve`/`TryFromKeys`/`Default`；`HotkeyManager.TryRegister/Unregister`。
 - `tests\ShouJi.Tests`：29 个无框架单测（0-14 原有 15 + ReloadTests 9 + HotkeySpecTests 5）。注：ReloadTests 文件内是 8 个最初重载测试 + TransientLock 共 9。`tests\ShouJi.UiSmoke`：完整 UI 冒烟。`scripts\test-cli.ps1`：43 项 CLI 检查。
 
-## 本次最后一轮结果
+## 本次最后一轮结果（发布版最终构建）
 
-- 29/29 core pass；43/43 CLI pass；UI_SMOKE_PASS（数据目录 `artifacts\ui-smoke\ui-data-20261217-020337`，截图已归档到 `docs\screenshots`）；无遗留 ShouJi 进程。
-- `artifacts\` 与校验数据已被 `.gitignore` 排除，历史失败截图不提交。
+- 29/29 core pass；43/43 CLI pass；UI_SMOKE_PASS（数据目录 `artifacts\ui-smoke\ui-data-20261217-135310`；15 张截图在 `artifacts\ui-smoke\ui-shots`）；无遗留 ShouJi 进程；真实 `%LOCALAPPDATA%\ShouJi` 未用于测试。
+- 安装器隔离测试通过；已安装到 `%LOCALAPPDATA%\Programs\ShouJi` 并在桌面/开始菜单放好 `随手记.lnk`（未启动）。
+- `artifacts\` 与校验数据已被 `.gitignore` 排除，不提交（发布资产 `artifacts\release\ShouJi-v1.1.0.zip` 已上传 GitHub Release）。

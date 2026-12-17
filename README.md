@@ -4,7 +4,7 @@
 
 ![随手记主界面](docs/screenshots/main-note.png)
 
-**v1.0 · Windows 10/11 · .NET Framework 4.8 · 无需登录、无需联网**
+**v1.1 · Windows 10/11 · .NET Framework 4.8 · 无需登录、无需联网** · [更新日志](CHANGELOG.md) · [v1.1.0 发布说明](docs/RELEASE_v1.1.0.md)
 
 ## 为什么是它
 
