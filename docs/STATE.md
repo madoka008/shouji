@@ -1,6 +1,6 @@
 # 随手记 · 交接状态
 
-更新：2026-12-17 13:58（Asia/Tokyo）／作者：本次会话（lead）
+更新：2026-12-17 13:59（Asia/Tokyo）／作者：本次会话（lead）
 
 ## 当前状态（可直接使用）
 
@@ -21,7 +21,7 @@
 
 ## v1.1.0 发布收尾（2026-12-17）
 
-- 远端核对：发布前 `origin/master` 为 `62ceffb`（AI 通道、自定义快捷键、并发修复的功能提交已在远端，但 `AssemblyInfo.cs` 还是 1.0.0.0，README 还是 v1.0，没有 CHANGELOG / 更新说明 / Release / tag）。本次补齐并发布。
+- 远端核对：发布前 `origin/master` 为 `62ceffb`（AI 通道、自定义快捷键、并发修复的功能提交已在远端，但 `AssemblyInfo.cs` 还是 1.0.0.0，README 还是 v1.0，没有 CHANGELOG / 更新说明 / Release / tag）。本次补齐并发布：发布提交 `d24a8e0`（`release: v1.1.0`），`master` 与 tag `v1.1.0` 均指向该提交；GitHub Release 正文与 `docs\RELEASE_v1.1.0.md` 逐字一致，附件 `ShouJi-v1.1.0.zip` 大小 561,602 bytes、SHA-256 与本地一致（已从 Release 重新下载校验）。
 - 版本元数据：`src\ShouJi.App\AssemblyInfo.cs` → AssemblyVersion/FileVersion `1.1.0.0`；同次重建的 `dist\ShouJi.exe`、`dist\ShouJi.Core.dll`、`dist\shouji-cli.exe` 已纳入发布提交。
 - 更新说明：`CHANGELOG.md`（仓库内）与 `docs\RELEASE_v1.1.0.md`（GitHub Release 正文：更新内容、下载升级、验证、已知边界）。
 - 发布资产：`artifacts\release\ShouJi-v1.1.0.zip` → GitHub Release 资产 `ShouJi-v1.1.0.zip`，561,602 bytes，SHA-256 `99D70780A902C2BE03AA7EB264B17174B9F8B00F9199BB1E8121797A8B7C4C7F`；zip 内 5 个运行文件（`ShouJi.exe`、`ShouJi.Core.dll`、`ShouJi.exe.config`、`System.Web.Extensions.dll`、`shouji-cli.exe`）。
@@ -112,6 +112,7 @@ git status
 ## 网络 / 推送
 
 - 2026-12-17 01:48 `git push` 成功，`origin/master` 已含 AI 通道 commit `8e648b3`。之前一次 `git fetch` 曾 `Recv failure: Connection was reset`，重试/再 push 即好，不是持续故障。自定义快捷键与并发修复在下一个 commit（见 `git log`）。
+- 2026-12-17 13:56 `git push origin master`（`62ceffb..d24a8e0`）与 `git push origin v1.1.0` 成功；`gh release create v1.1.0` 成功（非 draft、非 prerelease，`2026-12-17T04:56:47Z` 发布），资产 SHA-256 回下载校验一致。
 - `gh issue list -R madoka008/shouji --state all` 之前只有 #1（v1.0 spec, OPEN, ready-for-agent）。未开新 issue、未发评论；若要更新 issue 记得先看 `docs\agents\issue-tracker.md`。
 
 ## 本次实现地图（方便定位）
@@ -131,4 +132,4 @@ git status
 
 - 29/29 core pass；43/43 CLI pass；UI_SMOKE_PASS（数据目录 `artifacts\ui-smoke\ui-data-20261217-135310`；15 张截图在 `artifacts\ui-smoke\ui-shots`）；无遗留 ShouJi 进程；真实 `%LOCALAPPDATA%\ShouJi` 未用于测试。
 - 安装器隔离测试通过；已安装到 `%LOCALAPPDATA%\Programs\ShouJi` 并在桌面/开始菜单放好 `随手记.lnk`（未启动）。
-- `artifacts\` 与校验数据已被 `.gitignore` 排除，不提交（发布资产 `artifacts\release\ShouJi-v1.1.0.zip` 已上传 GitHub Release）。
+- `artifacts\` 与校验数据已被 `.gitignore` 排除，不提交（发布资产 `artifacts\release\ShouJi-v1.1.0.zip` 已上传 GitHub Release v1.1.0，回下载 SHA-256 一致；发布提交 `d24a8e0`）。

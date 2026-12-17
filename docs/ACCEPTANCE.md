@@ -14,7 +14,7 @@
 - **UI 冒烟**：`scripts\ui-smoke.ps1` → `UI_SMOKE_PASS`，退出码 0；隔离数据目录 `artifacts\ui-smoke\ui-data-20261217-135310`；15 张截图在 `artifacts\ui-smoke\ui-shots`。`app.log` 核验：`已录制自定义快捷键：Ctrl + P`、`设置已更新：快捷键=Ctrl + P`、`检测到外部更新，已重新载入记录。`（两次）、重启后 `全局快捷键已注册：Ctrl + P`。
 - **安装器修复验证**：`scripts\install.ps1 -TargetDir artifacts\install-test-v1.1 -NoShortcut -NoLaunch` → 5 个文件（补上 `shouji-cli.exe`）复制齐全且 SHA-256 与 `dist\` 一致。
 - **桌面快捷方式（实际安装）**：`scripts\install.ps1 -NoLaunch` → `%LOCALAPPDATA%\Programs\ShouJi`（5 个文件 + `.shouji-install`，`ShouJi.exe` 1.1.0.0）；创建并校验 `%USERPROFILE%\Desktop\随手记.lnk` 与开始菜单 `%APPDATA%\Microsoft\Windows\Start Menu\Programs\随手记.lnk`：`TargetPath`=`%LOCALAPPDATA%\Programs\ShouJi\ShouJi.exe`、`WorkingDirectory`=安装目录、`IconLocation`=`%LOCALAPPDATA%\Programs\ShouJi\ShouJi.exe,0`、`Description`=`ShouJi - a local quick-note inbox`。安装时无 ShouJi 进程；未启动安装版（不触碰真实数据目录）。
-- **GitHub Release**：tag `v1.1.0` 已发布，正文 `docs\RELEASE_v1.1.0.md`，资产 `ShouJi-v1.1.0.zip`（561,602 bytes，SHA-256 `99D70780A902C2BE03AA7EB264B17174B9F8B00F9199BB1E8121797A8B7C4C7F`）。发布前远端 `master` 为 `62ceffb`（功能代码已上传但版本号仍 1.0.0.0，无 CHANGELOG / 更新说明 / Release / tag）；本次发布补齐版本号、文档、安装器修复与二进制。
+- **GitHub Release**：发布提交 `d24a8e0`（`release: v1.1.0`），`master` 与 tag `v1.1.0` 均指向该提交；tag `v1.1.0` 已发布（2026-12-17T04:56:47Z，非 draft、非 prerelease），正文与 `docs\RELEASE_v1.1.0.md` 逐字一致，资产 `ShouJi-v1.1.0.zip`（561,602 bytes，SHA-256 `99D70780A902C2BE03AA7EB264B17174B9F8B00F9199BB1E8121797A8B7C4C7F`）已从 Release 重新下载校验，哈希一致且 zip 内 5 个运行文件齐全。发布前远端 `master` 为 `62ceffb`（功能代码已上传但版本号仍 1.0.0.0，无 CHANGELOG / 更新说明 / Release / tag）；本次发布补齐版本号、文档、安装器修复与二进制。
 
 以下为功能开发阶段的完整验收记录（2026-12-17 02:03，同一源码）：
 
